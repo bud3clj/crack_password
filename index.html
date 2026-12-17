@@ -15,7 +15,7 @@
 .row,.top-actions,.input-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.row,.top-actions{justify-content:space-between}.top-actions{margin-bottom:18px}
 .badge{padding:8px 12px;border-radius:999px;background:var(--soft);font-weight:700;color:#374151;font-size:.95rem}
 button,select{border:none;border-radius:14px;padding:12px 16px;font-size:1rem;font-weight:800}button{cursor:pointer;transition:transform .16s ease}button:hover{transform:translateY(-1px)}
-.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}.secondary{background:var(--soft);color:#111827}.ghost{background:#fff;border:1px solid var(--line);color:#111827}.small{padding:10px 14px;font-size:.95rem}
+.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}a.play-link{border-radius:14px;padding:12px 16px;font-size:1rem;font-weight:800;text-decoration:none;display:inline-block}.secondary{background:var(--soft);color:#111827}.ghost{background:#fff;border:1px solid var(--line);color:#111827}.small{padding:10px 14px;font-size:.95rem}
 .subtitle{color:var(--muted);margin-top:8px}.code-layout,.sudoku-layout,.mines-layout,.snake-layout,.solitaire-layout,.breaker-layout{display:grid;gap:22px;align-items:start}.code-layout{grid-template-columns:1.1fr .9fr}.sudoku-layout{grid-template-columns:1fr 340px}.mines-layout{grid-template-columns:1fr 340px}.snake-layout{grid-template-columns:1fr 340px}.solitaire-layout{grid-template-columns:1fr 340px}.breaker-layout{grid-template-columns:1fr 340px}
 .lock-row{display:flex;justify-content:center;align-items:center;gap:12px;margin:8px 0 16px;font-size:2rem;font-weight:700}.slots{display:flex;gap:10px}.slot{width:62px;height:62px;border:3px solid #111;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.9rem;font-weight:800;background:#fafafa}
 .section-title{text-align:center;font-size:1.05rem;font-weight:900;letter-spacing:.08em;margin:8px 0 14px}.clues-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
@@ -52,7 +52,7 @@ input.code-input:focus,.sudoku-cell:focus{border-color:var(--accent);box-shadow:
 <section id="menuScreen" class="screen active">
 <div class="hero">
 <h1>Puzzle Hub</h1>
-<p>Alege jocul pe care vrei să îl joci. Ai <b>Crack the Code</b>, <b>Sudoku</b>, <b>Minesweeper</b>, <b>Snake</b>, <b>Solitaire</b> și acum și jocul cu bila și bara de jos: <b>Brick Breaker</b>.</p>
+<p>Alege jocul pe care vrei să îl joci: <b>Crack the Code</b>, <b>Sudoku</b>, <b>Minesweeper</b>, <b>Snake</b>, <b>Solitaire</b>, <b>Brick Breaker</b>, <b>Tetris</b>, <b>2048</b>, <b>Flappy</b>, <b>Memory</b> și <b>Space Invaders</b>.</p>
 </div>
 <div class="menu-grid">
 <article class="menu-card"><div class="emoji">🔒</div><h2>Crack the Code</h2><p>Găsești codul din 3 cifre folosind indiciile generate automat. Fiecare puzzle are o singură soluție.</p><div class="row"><span class="badge">Puzzle-uri random</span><button class="primary" onclick="showScreen('codeScreen')">Joacă</button></div></article>
@@ -61,6 +61,11 @@ input.code-input:focus,.sudoku-cell:focus{border-color:var(--accent);box-shadow:
 <article class="menu-card"><div class="emoji">🐍</div><h2>Snake</h2><p>Mănânci mere, crești și încerci să nu intri nici în pereți, nici în propriul corp.</p><div class="row"><span class="badge">Arcade clasic</span><button class="primary" onclick="showScreen('snakeScreen')">Joacă</button></div></article>
 <article class="menu-card"><div class="emoji">🃏</div><h2>Solitaire</h2><p>Variantă simplă, jucabilă, cu click pe cărți și mutări după regulile de bază.</p><div class="row"><span class="badge">Klondike simplu</span><button class="primary" onclick="showScreen('solitaireScreen')">Joacă</button></div></article>
 <article class="menu-card"><div class="emoji">🏓</div><h2>Brick Breaker</h2><p>Controlezi bara de jos, ricoșezi bila și spargi cărămizile din partea de sus.</p><div class="row"><span class="badge">Arcade retro</span><button class="primary" onclick="showScreen('breakerScreen')">Joacă</button></div></article>
+<article class="menu-card"><div class="emoji">🧱</div><h2>Tetris</h2><p>Rotești și așezi piesele ca să completezi linii întregi. Viteza crește cu nivelul.</p><div class="row"><span class="badge">Clasic</span><a class="primary play-link" href="games/tetris.html">Joacă</a></div></article>
+<article class="menu-card"><div class="emoji">🔢</div><h2>2048</h2><p>Combini plăcuțele cu aceeași valoare până ajungi la 2048.</p><div class="row"><span class="badge">Puzzle</span><a class="primary play-link" href="games/2048.html">Joacă</a></div></article>
+<article class="menu-card"><div class="emoji">🐤</div><h2>Flappy</h2><p>Zbori printre țevi fără să le atingi și bați recordul.</p><div class="row"><span class="badge">Arcade</span><a class="primary play-link" href="games/flappy.html">Joacă</a></div></article>
+<article class="menu-card"><div class="emoji">🎴</div><h2>Memory</h2><p>Găsești perechile de cărți în cât mai puține mutări. Trei dificultăți.</p><div class="row"><span class="badge">Memorie</span><a class="primary play-link" href="games/memory.html">Joacă</a></div></article>
+<article class="menu-card"><div class="emoji">👾</div><h2>Space Invaders</h2><p>Apări Pământul de invadatori, cu niveluri tot mai grele.</p><div class="row"><span class="badge">Arcade retro</span><a class="primary play-link" href="games/invaders.html">Joacă</a></div></article>
 </div>
 </section>
 

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flappy</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Apasă pentru a începe</div></div>
+<h1>Flappy</h1>
+<p class="subtitle">Zbori printre țevi fără să le atingi.</p>
+<div class="layout">
+<div class="panel center"><canvas id="c" width="360" height="560"></canvas></div>
+<div class="panel">
+<button class="primary" id="restartBtn">Joc nou</button>
+<div class="stats"><div class="stat">⭐ Scor: <span id="score">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div></div>
+<h3>Controale</h3>
+<ul class="list"><li>Spațiu, săgeata sus sau click/atingere pe joc = bate din aripi.</li><li>Fiecare pereche de țevi trecută dă un punct.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+const G=0.45,FLAP=-7.6,PW=62,GAP=150,SPEED=2.6,GROUND=60;
+let bird,pipes,score,best=+localStorage.getItem('flappyBest')||0,state='ready',frame=0;
+function reset(){bird={x:90,y:H/2-GROUND/2,v:0,r:14};pipes=[];score=0;frame=0;state='ready';$('score').textContent=0;$('best').textContent=best;$('state').textContent='Apasă pentru a începe'}
+function flap(){if(state==='over')return;if(state==='ready'){state='play';$('state').textContent='Zbori!'}bird.v=FLAP}
+function addPipe(){const top=60+Math.random()*(H-GROUND-GAP-120);pipes.push({x:W,top,passed:false})}
+function die(){state='over';$('state').textContent='Game over — apasă Joc nou';if(score>best){best=score;localStorage.setItem('flappyBest',best);$('best').textContent=best}}
+function update(){frame++;if(state==='ready'){bird.y=H/2-GROUND/2+Math.sin(frame/12)*8;return}if(state!=='play')return;bird.v+=G;bird.y+=bird.v;if(frame%95===1)addPipe();
+pipes.forEach(p=>{p.x-=SPEED;if(!p.passed&&p.x+PW<bird.x){p.passed=true;score++;$('score').textContent=score}if(bird.x+bird.r>p.x&&bird.x-bird.r<p.x+PW&&(bird.y-bird.r<p.top||bird.y+bird.r>p.top+GAP))die()});
+pipes=pipes.filter(p=>p.x>-PW);if(bird.y+bird.r>=H-GROUND){bird.y=H-GROUND-bird.r;die()}if(bird.y-bird.r<0){bird.y=bird.r;bird.v=0}}
+function draw(){const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#38bdf8');sky.addColorStop(1,'#bae6fd');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+pipes.forEach(p=>{ctx.fillStyle='#22c55e';ctx.fillRect(p.x,0,PW,p.top);ctx.fillRect(p.x,p.top+GAP,PW,H-GROUND-p.top-GAP);ctx.fillStyle='#15803d';ctx.fillRect(p.x-4,p.top-22,PW+8,22);ctx.fillRect(p.x-4,p.top+GAP,PW+8,22)});
+ctx.fillStyle='#d6b36a';ctx.fillRect(0,H-GROUND,W,GROUND);ctx.fillStyle='#65a30d';ctx.fillRect(0,H-GROUND,W,10);
+ctx.save();ctx.translate(bird.x,bird.y);ctx.rotate(Math.max(-.5,Math.min(1.2,bird.v/10)));ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(0,0,bird.r,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(6,-4,5,0,7);ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(8,-4,2,0,7);ctx.fill();ctx.fillStyle='#f97316';ctx.beginPath();ctx.moveTo(10,2);ctx.lineTo(20,5);ctx.lineTo(10,9);ctx.fill();ctx.restore();
+ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=4;ctx.font='bold 44px Arial';ctx.textAlign='center';ctx.strokeText(score,W/2,70);ctx.fillText(score,W/2,70)}
+function loop(){update();draw();requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp'){e.preventDefault();flap()}});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});
+$('restartBtn').addEventListener('click',reset);
+reset();loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Space Invaders</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Apasă Start</div></div>
+<h1>Space Invaders</h1>
+<p class="subtitle">Apără-te de invadatorii din spațiu înainte să ajungă jos.</p>
+<div class="layout">
+<div class="panel center"><canvas id="c" width="480" height="520"></canvas></div>
+<div class="panel">
+<div class="row"><button class="primary" id="startBtn">Start</button><button class="secondary" id="pauseBtn">Pauză</button></div>
+<div class="stats">
+<div class="stat">⭐ Scor: <span id="score">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div>
+<div class="stat">❤️ Vieți: <span id="lives">3</span></div><div class="stat">🎮 Nivel: <span id="level">1</span></div>
+</div>
+<div class="pad"><button id="bl">◀</button><button id="bf">🔥</button><button id="br">▶</button></div>
+<h3>Controale</h3>
+<ul class="list"><li>← → sau A D mută nava, Spațiu trage.</li><li>P pune jocul pe pauză.</li><li>Pe telefon folosește butoanele de mai sus.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+const COLS=9,ROWS=4;
+let player,aliens,bullets,bombs,dir,score,lives,level,best=+localStorage.getItem('invadersBest')||0,state='ready',keys={},cool=0,alienTimer=0,bombTimer=0;
+function buildAliens(){aliens=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)aliens.push({x:50+c*46,y:50+r*38,w:30,h:22,row:r,alive:true});dir=1}
+function reset(full=true){if(full){score=0;lives=3;level=1}player={x:W/2-20,y:H-40,w:40,h:20};bullets=[];bombs=[];buildAliens();updateHud()}
+function updateHud(){$('score').textContent=score;$('lives').textContent=lives;$('level').textContent=level;if(score>best){best=score;localStorage.setItem('invadersBest',best)}$('best').textContent=best}
+function start(){reset(true);state='play';$('state').textContent='Joacă';$('startBtn').textContent='Joc nou'}
+function pause(){if(state==='play'){state='paused';$('state').textContent='Pauză'}else if(state==='paused'){state='play';$('state').textContent='Joacă'}}
+function fire(){if(state!=='play'||cool>0)return;bullets.push({x:player.x+player.w/2-2,y:player.y-8,w:4,h:12});cool=22}
+function hit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function lose(msg){state='over';$('state').textContent=msg;updateHud()}
+function update(){if(state!=='play')return;if(cool>0)cool--;
+if(keys.left)player.x-=4;if(keys.right)player.x+=4;player.x=Math.max(0,Math.min(W-player.w,player.x));
+bullets.forEach(b=>b.y-=7);bullets=bullets.filter(b=>b.y>-20);
+const alive=aliens.filter(a=>a.alive);
+const interval=Math.max(4,Math.floor(8+alive.length*.9-level*2));
+if(++alienTimer>=interval){alienTimer=0;const minX=Math.min(...alive.map(a=>a.x)),maxX=Math.max(...alive.map(a=>a.x+a.w));if((dir>0&&maxX+8>W-6)||(dir<0&&minX-8<6)){dir*=-1;alive.forEach(a=>a.y+=16)}else alive.forEach(a=>a.x+=8*dir)}
+if(++bombTimer>=Math.max(25,70-level*6)&&alive.length){bombTimer=0;const a=alive[Math.floor(Math.random()*alive.length)];bombs.push({x:a.x+a.w/2-2,y:a.y+a.h,w:4,h:12})}
+bombs.forEach(b=>b.y+=3+level*.3);bombs=bombs.filter(b=>b.y<H);
+bullets.forEach(b=>{for(const a of alive){if(a.alive&&hit(b,a)){a.alive=false;b.y=-100;score+=10*(ROWS-a.row);updateHud();break}}});
+for(const b of bombs){if(hit(b,player)){b.y=H+10;lives--;updateHud();if(lives<=0){lose('Game over');return}}}
+if(alive.some(a=>a.alive&&a.y+a.h>=player.y)){lose('Game over — au aterizat!');return}
+if(!aliens.some(a=>a.alive)){level++;bullets=[];bombs=[];buildAliens();updateHud()}}
+function draw(){ctx.fillStyle='#0f172a';ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(255,255,255,.5)';for(let i=0;i<40;i++)ctx.fillRect((i*97)%W,(i*53)%H,1.5,1.5);
+const colors=['#ef4444','#f97316','#22c55e','#38bdf8'];
+aliens.forEach(a=>{if(!a.alive)return;ctx.fillStyle=colors[a.row%4];ctx.fillRect(a.x,a.y+4,a.w,a.h-8);ctx.fillRect(a.x+4,a.y,a.w-8,a.h);ctx.fillStyle='#0f172a';ctx.fillRect(a.x+7,a.y+7,5,5);ctx.fillRect(a.x+a.w-12,a.y+7,5,5)});
+ctx.fillStyle='#a78bfa';ctx.fillRect(player.x,player.y+8,player.w,12);ctx.fillRect(player.x+14,player.y,12,10);
+ctx.fillStyle='#fde047';bullets.forEach(b=>ctx.fillRect(b.x,b.y,b.w,b.h));ctx.fillStyle='#f87171';bombs.forEach(b=>ctx.fillRect(b.x,b.y,b.w,b.h));
+ctx.strokeStyle='#334155';ctx.beginPath();ctx.moveTo(0,H-14);ctx.lineTo(W,H-14);ctx.stroke()}
+function loop(){update();draw();requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=true;else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=true;else if(e.key===' '){e.preventDefault();fire()}else if(e.key==='p'||e.key==='P')pause();if(e.key.startsWith('Arrow'))e.preventDefault()});
+document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false});
+function hold(id,k){const b=$(id);const on=e=>{e.preventDefault();keys[k]=true},off=()=>{keys[k]=false};b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,off))}
+hold('bl','left');hold('br','right');$('bf').addEventListener('pointerdown',e=>{e.preventDefault();fire()});
+$('startBtn').addEventListener('click',start);$('pauseBtn').addEventListener('click',pause);
+reset(true);loop();
+</script>
+</body>
+</html>

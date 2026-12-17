@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048</title>
+<link rel="stylesheet" href="game.css">
+<style>
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:#bbada0;padding:10px;border-radius:16px;width:min(440px,100%);aspect-ratio:1/1;touch-action:none;user-select:none}
+.tile{border-radius:10px;background:#cdc1b4;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(1.3rem,5vw,2.2rem);color:#776e65}
+.t2{background:#eee4da}.t4{background:#ede0c8}.t8{background:#f2b179;color:#fff}.t16{background:#f59563;color:#fff}.t32{background:#f67c5f;color:#fff}.t64{background:#f65e3b;color:#fff}
+.t128{background:#edcf72;color:#fff;font-size:clamp(1.1rem,4vw,1.9rem)}.t256{background:#edcc61;color:#fff;font-size:clamp(1.1rem,4vw,1.9rem)}.t512{background:#edc850;color:#fff;font-size:clamp(1.1rem,4vw,1.9rem)}
+.t1024{background:#edc53f;color:#fff;font-size:clamp(1rem,3.4vw,1.6rem)}.t2048{background:#edc22e;color:#fff;font-size:clamp(1rem,3.4vw,1.6rem)}.tbig{background:#3c3a32;color:#fff;font-size:clamp(1rem,3vw,1.4rem)}
+</style>
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Joacă</div></div>
+<h1>2048</h1>
+<p class="subtitle">Combină plăcuțele cu aceeași valoare și ajunge la 2048.</p>
+<div class="layout">
+<div class="panel center"><div id="grid"></div></div>
+<div class="panel">
+<div class="stats"><div class="stat">⭐ Scor: <span id="score">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div></div>
+<button class="primary" id="newBtn">Joc nou</button>
+<div class="message" id="msg"></div>
+<h3>Controale</h3>
+<ul class="list"><li>Săgețile sau WASD mută toate plăcuțele.</li><li>Pe telefon: glisează cu degetul pe tablă.</li><li>Două plăcuțe egale se combină într-una dublă.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id),N=4;
+let board,score,best=+localStorage.getItem('best2048')||0,won=false;
+function empty(){return Array.from({length:N},()=>Array(N).fill(0))}
+function addTile(){const free=[];board.forEach((r,y)=>r.forEach((v,x)=>{if(!v)free.push([x,y])}));if(!free.length)return;const [x,y]=free[Math.floor(Math.random()*free.length)];board[y][x]=Math.random()<.9?2:4}
+function newGame(){board=empty();score=0;won=false;addTile();addTile();$('msg').textContent='';$('msg').className='message';$('state').textContent='Joacă';render()}
+function render(){const g=$('grid');g.innerHTML='';board.flat().forEach(v=>{const d=document.createElement('div');d.className='tile'+(v?' '+(v>2048?'tbig':'t'+v):'');d.textContent=v||'';g.appendChild(d)});$('score').textContent=score;if(score>best){best=score;localStorage.setItem('best2048',best)}$('best').textContent=best}
+function slideRow(row){const vals=row.filter(Boolean),out=[];let gained=0;for(let i=0;i<vals.length;i++){if(vals[i]===vals[i+1]){out.push(vals[i]*2);gained+=vals[i]*2;i++}else out.push(vals[i])}while(out.length<N)out.push(0);return {out,gained}}
+function moveBoard(dir){let moved=false;for(let i=0;i<N;i++){const line=[];for(let j=0;j<N;j++){const [x,y]=dir==='left'?[j,i]:dir==='right'?[N-1-j,i]:dir==='up'?[i,j]:[i,N-1-j];line.push(board[y][x])}const {out,gained}=slideRow(line);score+=gained;for(let j=0;j<N;j++){const [x,y]=dir==='left'?[j,i]:dir==='right'?[N-1-j,i]:dir==='up'?[i,j]:[i,N-1-j];if(board[y][x]!==out[j]){moved=true;board[y][x]=out[j]}}}return moved}
+function canMove(){for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!board[y][x])return true;if(x<N-1&&board[y][x]===board[y][x+1])return true;if(y<N-1&&board[y][x]===board[y+1][x])return true}return false}
+function play(dir){if(!canMove())return;if(moveBoard(dir)){addTile();render();if(!won&&board.flat().includes(2048)){won=true;$('msg').textContent='Ai ajuns la 2048! 🎉 Poți continua.';$('msg').className='message ok'}if(!canMove()){$('msg').textContent='Game over — nu mai sunt mutări.';$('msg').className='message bad';$('state').textContent='Game over'}}}
+document.addEventListener('keydown',e=>{const m={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down'}[e.key];if(m){e.preventDefault();play(m)}});
+let sx,sy;const g=$('grid');
+g.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+g.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;play(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))});
+$('newBtn').addEventListener('click',newGame);
+newGame();
+</script>
+</body>
+</html>

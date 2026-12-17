@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tetris</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Apasă Start</div></div>
+<h1>Tetris</h1>
+<p class="subtitle">Rotești și așezi piesele ca să completezi linii întregi.</p>
+<div class="layout">
+<div class="panel center"><canvas id="board" width="300" height="600"></canvas></div>
+<div class="panel">
+<div class="row"><button class="primary" id="startBtn">Start</button><button class="secondary" id="pauseBtn">Pauză</button></div>
+<div class="center"><canvas id="next" width="120" height="120"></canvas></div>
+<div class="stats">
+<div class="stat">⭐ Scor: <span id="score">0</span></div>
+<div class="stat">🏁 Best: <span id="best">0</span></div>
+<div class="stat">📏 Linii: <span id="lines">0</span></div>
+<div class="stat">🎮 Nivel: <span id="level">1</span></div>
+</div>
+<div class="pad">
+<button data-act="rotate">⟳</button><button data-act="left">◀</button><button data-act="right">▶</button>
+<button data-act="hard">⤓</button><button data-act="down">▼</button><button data-act="pause">⏸</button>
+</div>
+<h3>Controale</h3>
+<ul class="list"><li>← → mută piesa, ↓ coboară mai repede.</li><li>↑ sau X rotește, Spațiu lasă piesa direct jos.</li><li>P pune jocul pe pauză.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const COLS=10,ROWS=20,S=30;
+const cv=document.getElementById('board'),ctx=cv.getContext('2d'),nx=document.getElementById('next').getContext('2d');
+const SHAPES={I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],O:[[1,1],[1,1]],T:[[0,1,0],[1,1,1],[0,0,0]],S:[[0,1,1],[1,1,0],[0,0,0]],Z:[[1,1,0],[0,1,1],[0,0,0]],J:[[1,0,0],[1,1,1],[0,0,0]],L:[[0,0,1],[1,1,1],[0,0,0]]};
+const COLORS={I:'#22d3ee',O:'#facc15',T:'#a855f7',S:'#22c55e',Z:'#ef4444',J:'#3b82f6',L:'#f97316'};
+const $=id=>document.getElementById(id);
+let grid,piece,nextType,bag,score,lines,level,best=+localStorage.getItem('tetrisBest')||0,running=false,paused=false,over=false,last=0,acc=0;
+function newBag(){const b=Object.keys(SHAPES);for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function takeType(){if(!bag.length)bag=newBag();return bag.pop()}
+function spawn(){const type=nextType;nextType=takeType();const m=SHAPES[type].map(r=>[...r]);piece={type,m,x:Math.floor((COLS-m[0].length)/2),y:0};if(collide(piece.m,piece.x,piece.y))endGame();drawNext()}
+function collide(m,px,py){for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++){if(!m[y][x])continue;const gx=px+x,gy=py+y;if(gx<0||gx>=COLS||gy>=ROWS)return true;if(gy>=0&&grid[gy][gx])return true}return false}
+function rotate(m){return m[0].map((_,i)=>m.map(r=>r[i]).reverse())}
+function tryRotate(){const r=rotate(piece.m);for(const k of [0,-1,1,-2,2])if(!collide(r,piece.x+k,piece.y)){piece.m=r;piece.x+=k;return}}
+function move(dx){if(!collide(piece.m,piece.x+dx,piece.y))piece.x+=dx}
+function lock(){piece.m.forEach((row,y)=>row.forEach((v,x)=>{if(v&&piece.y+y>=0)grid[piece.y+y][piece.x+x]=piece.type}));clearLines();spawn()}
+function clearLines(){let n=0;for(let y=ROWS-1;y>=0;y--){if(grid[y].every(Boolean)){grid.splice(y,1);grid.unshift(Array(COLS).fill(null));n++;y++}}if(n){lines+=n;score+=[0,100,300,500,800][n]*level;level=1+Math.floor(lines/10);updateStats()}}
+function softDrop(){if(!collide(piece.m,piece.x,piece.y+1)){piece.y++;return true}lock();return false}
+function hardDrop(){let d=0;while(!collide(piece.m,piece.x,piece.y+1)){piece.y++;d++}score+=d*2;lock();updateStats()}
+function updateStats(){$('score').textContent=score;$('lines').textContent=lines;$('level').textContent=level;if(score>best){best=score;localStorage.setItem('tetrisBest',best)}$('best').textContent=best}
+function endGame(){over=true;running=false;$('state').textContent='Game over';$('startBtn').textContent='Joc nou'}
+function reset(){grid=Array.from({length:ROWS},()=>Array(COLS).fill(null));bag=newBag();nextType=takeType();score=0;lines=0;level=1;over=false;paused=false;spawn();updateStats()}
+function start(){if(over)reset();running=true;paused=false;acc=0;$('state').textContent='Joacă';$('startBtn').textContent='Joc nou';last=performance.now();requestAnimationFrame(loop)}
+function togglePause(){if(!running&&!paused)return;if(paused){paused=false;running=true;$('state').textContent='Joacă';last=performance.now();requestAnimationFrame(loop)}else{paused=true;running=false;$('state').textContent='Pauză'}}
+function cell(c,x,y,color,size=S){c.fillStyle=color;c.fillRect(x*size+1,y*size+1,size-2,size-2);c.fillStyle='rgba(255,255,255,.25)';c.fillRect(x*size+1,y*size+1,size-2,5)}
+function draw(){ctx.clearRect(0,0,cv.width,cv.height);ctx.strokeStyle='rgba(255,255,255,.05)';for(let x=1;x<COLS;x++){ctx.beginPath();ctx.moveTo(x*S,0);ctx.lineTo(x*S,cv.height);ctx.stroke()}for(let y=1;y<ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*S);ctx.lineTo(cv.width,y*S);ctx.stroke()}
+grid.forEach((row,y)=>row.forEach((t,x)=>{if(t)cell(ctx,x,y,COLORS[t])}));
+if(piece&&!over){let gy=piece.y;while(!collide(piece.m,piece.x,gy+1))gy++;ctx.globalAlpha=.25;piece.m.forEach((row,y)=>row.forEach((v,x)=>{if(v)cell(ctx,piece.x+x,gy+y,COLORS[piece.type])}));ctx.globalAlpha=1;piece.m.forEach((row,y)=>row.forEach((v,x)=>{if(v)cell(ctx,piece.x+x,piece.y+y,COLORS[piece.type])}))}}
+function drawNext(){nx.clearRect(0,0,120,120);const m=SHAPES[nextType],off=(4-m.length)/2;m.forEach((row,y)=>row.forEach((v,x)=>{if(v)cell(nx,x+off,y+off,COLORS[nextType],30)}))}
+function loop(t){if(!running)return;const speed=Math.max(80,800-(level-1)*70);acc+=t-last;last=t;while(acc>=speed&&running){acc-=speed;softDrop()}draw();if(running)requestAnimationFrame(loop);else draw()}
+function act(a){if(!running)return;({left:()=>move(-1),right:()=>move(1),rotate:tryRotate,down:()=>{if(softDrop())score++;updateStats()},hard:hardDrop})[a]?.();draw()}
+document.addEventListener('keydown',e=>{const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'rotate',x:'rotate',X:'rotate',ArrowDown:'down',' ':'hard'};if(e.key==='p'||e.key==='P'){togglePause();return}if(map[e.key]){e.preventDefault();act(map[e.key])}});
+document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>b.dataset.act==='pause'?togglePause():act(b.dataset.act)));
+$('startBtn').addEventListener('click',()=>{if(running||paused){reset();if(paused)paused=false;if(!running)start();draw()}else start()});
+$('pauseBtn').addEventListener('click',togglePause);
+reset();draw();$('best').textContent=best;
+</script>
+</body>
+</html>
