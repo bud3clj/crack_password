@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Munch Maze</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Apasă Start</div></div>
+<h1>Munch Maze</h1>
+<p class="subtitle">Mănâncă toate bilele din labirint, fugi de roboți și folosește bilele mari ca să-i întorci pe ei.</p>
+<div class="layout">
+<div class="panel center"><canvas id="c" width="456" height="504"></canvas></div>
+<div class="panel">
+<button class="primary" id="startBtn">Start</button>
+<div class="stats">
+<div class="stat">⭐ Scor: <span id="score">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div>
+<div class="stat">❤️ Vieți: <span id="lives">3</span></div><div class="stat">🗺️ Nivel: <span id="level">1</span></div>
+</div>
+<div class="pad"><span></span><button data-d="up">▲</button><span></span><button data-d="left">◀</button><button data-d="down">▼</button><button data-d="right">▶</button></div>
+<h3>Controale</h3>
+<ul class="list"><li>Săgeți sau WASD schimbă direcția; pe telefon glisează pe labirint.</li><li>Bilele mari (✨) fac roboții albaștri pentru câteva secunde: îi poți mânca pentru 200, 400, 800, 1600.</li><li>Atinge un robot normal și pierzi o viață.</li><li>Fiecare nivel e mai rapid. P = pauză.</li></ul>
+</div>
+</div>
+</div>
+<style>.pad{grid-template-columns:repeat(3,1fr)}</style>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const CS=24,COLS=19,ROWS=21,STEP=1000/60;
+const MAP=[
+"###################",
+"#........#........#",
+"#o##.###.#.###.##o#",
+"#.................#",
+"#.##.#.#####.#.##.#",
+"#....#...#...#....#",
+"####.###.#.###.####",
+"####.#.......#.####",
+"####.#.##-##.#.####",
+"####.#.#GGG#.#.####",
+"####.#.#####.#.####",
+"####.#.......#.####",
+"####.###.#.###.####",
+"#....#...#...#....#",
+"#.##.#.#####.#.##.#",
+"#........P........#",
+"#.##.###.#.###.##.#",
+"#o.#.....#.....#.o#",
+"##.#.#.#####.#.#.##",
+"#........#........#",
+"###################"];
+const DIRS=[{x:0,y:-1},{x:-1,y:0},{x:0,y:1},{x:1,y:0}];
+const GCOL=['#a855f7','#84cc16','#fb7185','#fbbf24'];
+const SCATTER=[{x:17,y:1},{x:1,y:1},{x:17,y:19},{x:1,y:19}];
+let grid,dots,pl,ghosts,score=0,lives=3,level=1,state='ready',stateT=0,tick=0,best=+localStorage.getItem('munchBest')||0,paused=false;
+let fright=0,ghostScore=200,modeT=0,want={x:0,y:0},flash=0,startDirSet=false;
+
+const cell=v=>Math.floor(v/CS),mid=c=>c*CS+CS/2;
+const atCenter=e=>e.x%CS===CS/2&&e.y%CS===CS/2;
+function wall(c,r,door){if(r<0||r>=ROWS||c<0||c>=COLS)return true;const ch=grid[r][c];return ch==='#'||(ch==='-'&&!door)}
+
+function loadMap(){
+  grid=MAP.map(r=>r.split(''));dots=0;
+  grid.forEach((r,y)=>r.forEach((ch,x)=>{if(ch==='.'||ch==='o')dots++;if(ch==='P'||ch==='G')grid[y][x]=' '}));
+}
+function resetActors(){
+  pl={x:mid(9),y:mid(15),dir:{x:0,y:0},open:0};want={x:0,y:0};startDirSet=false;
+  const mk=(c,r,i,mode,rel)=>({x:mid(c),y:mid(r),dir:{x:-1,y:0},mode,fr:false,i,rel});
+  ghosts=[mk(9,7,0,'active',0),mk(8,9,1,'house',3*60),mk(9,9,2,'house',6*60),mk(10,9,3,'house',9*60)];
+  ghosts.forEach(g=>g.dir=g.mode==='active'?{x:-1,y:0}:{x:0,y:0});
+  fright=0;modeT=0;ghostScore=200;
+}
+function hud(){$('score').textContent=score;$('best').textContent=best;$('lives').textContent=lives;$('level').textContent=level}
+function newGame(){score=0;lives=3;level=1;loadMap();resetActors();state='play';paused=false;$('state').textContent='Joacă';$('startBtn').textContent='Joc nou';hud()}
+
+function stepPlayer(){
+  if((want.x||want.y)&&(want.x===-pl.dir.x&&want.y===-pl.dir.y))pl.dir=want;
+  if(atCenter(pl)){
+    const c=cell(pl.x),r=cell(pl.y);
+    if(!wall(c+want.x,r+want.y,false)&&(want.x||want.y))pl.dir=want;
+    if(wall(c+pl.dir.x,r+pl.dir.y,false))pl.dir={x:0,y:0};
+    const ch=grid[r][c];
+    if(ch==='.'){grid[r][c]=' ';dots--;score+=10}
+    else if(ch==='o'){grid[r][c]=' ';dots--;score+=50;fright=Math.max(180,480-level*50);ghostScore=200;
+      ghosts.forEach(g=>{if(g.mode!=='eyes'){if(!g.fr&&g.mode==='active')g.dir={x:-g.dir.x,y:-g.dir.y};g.fr=true}})}
+  }
+  pl.x+=pl.dir.x*2;pl.y+=pl.dir.y*2;
+  if(pl.dir.x||pl.dir.y)pl.open=(pl.open+1)%24;
+}
+function target(g){
+  const pc=cell(pl.x),pr=cell(pl.y),gc=cell(g.x),gr=cell(g.y);
+  if(g.mode==='eyes')return {x:9,y:9};
+  if(g.mode==='leave')return {x:9,y:7};
+  const scatter=Math.floor(modeT/60)%27<7&&modeT<60*27*2;
+  if(scatter)return SCATTER[g.i];
+  const ahead=n=>({x:pc+pl.dir.x*n,y:pr+pl.dir.y*n});
+  if(g.i===0)return {x:pc,y:pr};
+  if(g.i===1)return ahead(4);
+  if(g.i===2){const a=ahead(2),b=cell(ghosts[0].x),c=cell(ghosts[0].y);return {x:a.x*2-b,y:a.y*2-c}}
+  return Math.hypot(pc-gc,pr-gr)>8?{x:pc,y:pr}:SCATTER[3];
+}
+function stepGhost(g){
+  if(atCenter(g)){
+    const c=cell(g.x),r=cell(g.y);
+    if(g.mode==='eyes'&&c===9&&r===9)g.mode='leave';
+    if(g.mode==='leave'&&c===9&&r===7)g.mode='active';
+    const door=g.mode==='eyes'||g.mode==='leave';
+    let opts=DIRS.filter(d=>!(d.x===-g.dir.x&&d.y===-g.dir.y)&&!wall(c+d.x,r+d.y,door));
+    if(!opts.length)opts=DIRS.filter(d=>!wall(c+d.x,r+d.y,door));
+    if(g.fr&&g.mode==='active')g.dir=opts[Math.floor(Math.random()*opts.length)];
+    else{
+      const t=target(g);let bd=1e9;
+      for(const d of opts){const dd=(c+d.x-t.x)**2+(r+d.y-t.y)**2;if(dd<bd){bd=dd;g.dir=d}}
+    }
+  }
+  g.x+=g.dir.x*2;g.y+=g.dir.y*2;
+}
+function updateGhost(g){
+  if(g.mode==='house'){if(--g.rel<=0)g.mode='leave';return}
+  const skip=g.mode==='eyes'?0:(g.fr?2:Math.max(3,8-level));
+  if(g.mode==='eyes'){stepGhost(g);stepGhost(g);return}
+  if(tick%skip!==0||!skip)stepGhost(g);
+}
+function loseLife(){state='dying';stateT=90;lives--;hud();$('state').textContent='Ai fost prins!'}
+function updatePlay(){
+  tick++;modeT++;
+  if(!startDirSet&&(want.x||want.y)){startDirSet=true}
+  if(startDirSet)stepPlayer();
+  if(fright>0){fright--;if(fright===0)ghosts.forEach(g=>g.fr=false)}
+  ghosts.forEach(updateGhost);
+  for(const g of ghosts){
+    if(g.mode==='eyes'||g.mode==='house')continue;
+    if(Math.hypot(g.x-pl.x,g.y-pl.y)<14){
+      if(g.fr){g.fr=false;g.mode='eyes';score+=ghostScore;ghostScore*=2}
+      else{loseLife();return}
+    }
+  }
+  if(dots<=0){state='clear';stateT=120;flash=0;$('state').textContent='Nivel terminat!'}
+  if(score>best){best=score;localStorage.setItem('munchBest',best)}
+  hud();
+}
+function update(){
+  if(paused)return;
+  if(state==='play')updatePlay();
+  else if(state==='dying'){if(--stateT<=0){if(lives>0){resetActors();state='play';$('state').textContent='Joacă'}else{state='gameover';$('state').textContent='Game over'}}}
+  else if(state==='clear'){flash++;if(--stateT<=0){level++;loadMap();resetActors();state='play';$('state').textContent='Joacă';hud()}}
+}
+
+function drawWalls(){
+  const col=state==='clear'&&Math.floor(flash/10)%2?'#fff':'#34d399';
+  ctx.fillStyle='#160d1f';ctx.fillRect(0,0,456,504);
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const ch=grid[r][c],x=c*CS,y=r*CS;
+    if(ch==='#'){
+      ctx.fillStyle='#0f3b2e';ctx.fillRect(x,y,CS,CS);ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();
+      if(!(r>0&&grid[r-1][c]==='#')){ctx.moveTo(x,y+1);ctx.lineTo(x+CS,y+1)}
+      if(!(r<ROWS-1&&grid[r+1][c]==='#')){ctx.moveTo(x,y+CS-1);ctx.lineTo(x+CS,y+CS-1)}
+      if(!(c>0&&grid[r][c-1]==='#')){ctx.moveTo(x+1,y);ctx.lineTo(x+1,y+CS)}
+      if(!(c<COLS-1&&grid[r][c+1]==='#')){ctx.moveTo(x+CS-1,y);ctx.lineTo(x+CS-1,y+CS)}
+      ctx.stroke();
+    }else if(ch==='-'){ctx.strokeStyle='#67e8f9';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,y+CS/2);ctx.lineTo(x+CS,y+CS/2);ctx.stroke();ctx.setLineDash([])}
+    else if(ch==='.'){ctx.fillStyle='#fdba74';ctx.beginPath();ctx.arc(x+CS/2,y+CS/2,2.6,0,7);ctx.fill()}
+    else if(ch==='o'){
+      const k=Math.floor(tick/12)%2?9:7;ctx.fillStyle='#fff7ed';ctx.beginPath();
+      ctx.moveTo(x+CS/2,y+CS/2-k);ctx.lineTo(x+CS/2+k*.3,y+CS/2-k*.3);ctx.lineTo(x+CS/2+k,y+CS/2);ctx.lineTo(x+CS/2+k*.3,y+CS/2+k*.3);
+      ctx.lineTo(x+CS/2,y+CS/2+k);ctx.lineTo(x+CS/2-k*.3,y+CS/2+k*.3);ctx.lineTo(x+CS/2-k,y+CS/2);ctx.lineTo(x+CS/2-k*.3,y+CS/2-k*.3);ctx.fill();
+    }
+  }
+}
+function drawPlayer(){
+  const ang=Math.atan2(pl.dir.y||0,pl.dir.x||1),open=Math.abs(12-pl.open)/12;
+  ctx.save();ctx.translate(pl.x,pl.y);
+  if(state==='dying'){const k=Math.max(0,stateT/90);ctx.scale(k,k)}
+  ctx.rotate(ang);
+  ctx.fillStyle='#22d3ee';ctx.beginPath();ctx.arc(0,0,10,0,7);ctx.fill();
+  ctx.fillStyle='#0b1020';ctx.beginPath();ctx.roundRect(2,-2-open*3,9,4+open*6,2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-1,-6,3,0,7);ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(0,-6,1.5,0,7);ctx.fill();
+  ctx.restore();
+}
+function drawGhost(g){
+  const bob=g.mode==='house'?Math.sin(tick/8+g.i)*2:0;
+  ctx.save();ctx.translate(g.x,g.y+bob);
+  if(g.mode!=='eyes'){
+    const blink=g.fr&&fright<90&&Math.floor(fright/10)%2;
+    ctx.fillStyle=g.fr?(blink?'#fff':'#3b82f6'):GCOL[g.i];
+    ctx.beginPath();ctx.roundRect(-9,-9,18,16,5);ctx.fill();
+    ctx.fillRect(-9,4,5,6);ctx.fillRect(4,4,5,6);ctx.fillRect(-2,4,4,3);
+    ctx.fillStyle=g.fr?(blink?'#3b82f6':'#fff'):'#111';ctx.fillRect(-1,-14,2,6);ctx.beginPath();ctx.arc(0,-14,2.5,0,7);ctx.fill();
+  }
+  const ex=g.fr&&g.mode!=='eyes'?0:g.dir.x*2,ey=g.fr&&g.mode!=='eyes'?0:g.dir.y*2;
+  ctx.fillStyle='#fff';ctx.fillRect(-7,-5,6,6);ctx.fillRect(1,-5,6,6);
+  ctx.fillStyle=g.fr&&g.mode!=='eyes'?'#1e3a8a':'#111';ctx.fillRect(-5+ex,-3+ey,3,3);ctx.fillRect(3+ex,-3+ey,3,3);
+  ctx.restore();
+}
+function draw(){
+  drawWalls();
+  ghosts.forEach(drawGhost);
+  if(state!=='gameover')drawPlayer();
+  ctx.textAlign='center';
+  const msg=(t,s)=>{ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,170,456,150);ctx.fillStyle='#fff';ctx.font='bold 32px Arial';ctx.fillText(t,228,230);ctx.font='17px Arial';ctx.fillText(s,228,262)};
+  if(state==='ready')msg('Munch Maze','Apasă Start sau Enter');
+  else if(state==='gameover')msg('Game over','Scor: '+score+' — Enter pentru joc nou');
+  else if(state==='play'&&!startDirSet){ctx.fillStyle='#fde68a';ctx.font='bold 18px Arial';ctx.fillText('Pregătit! Apasă o săgeată',228,mid(13)+4)}
+  if(paused)msg('Pauză','Apasă P ca să continui');
+}
+let last=0,acc=0;
+function loop(ts){if(!last)last=ts;acc+=Math.min(100,ts-last);last=ts;while(acc>=STEP){update();acc-=STEP}draw();requestAnimationFrame(loop)}
+
+const KEY={ArrowUp:0,w:0,W:0,ArrowLeft:1,a:1,A:1,ArrowDown:2,s:2,S:2,ArrowRight:3,d:3,D:3};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){if(state==='ready'||state==='gameover')newGame();return}
+  if(e.key==='p'||e.key==='P'){if(state==='play')paused=!paused;return}
+  if(e.key in KEY){e.preventDefault();want=DIRS[KEY[e.key]]}
+});
+document.querySelectorAll('[data-d]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();want=DIRS[{up:0,left:1,down:2,right:3}[b.dataset.d]]}));
+let sx,sy;
+cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+cv.addEventListener('pointerup',e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;want=Math.abs(dx)>Math.abs(dy)?(dx>0?DIRS[3]:DIRS[1]):(dy>0?DIRS[2]:DIRS[0])});
+$('startBtn').addEventListener('click',newGame);
+loadMap();resetActors();hud();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
