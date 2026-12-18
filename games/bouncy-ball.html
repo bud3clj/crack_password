@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bouncy Ball</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Apasă Start</div></div>
+<h1>Bouncy Ball</h1>
+<p class="subtitle">Bila sare singură. Ghid-o pe platforme și urcă cât mai sus fără să cazi.</p>
+<div class="layout">
+<div class="panel center"><canvas id="c" width="360" height="560"></canvas></div>
+<div class="panel">
+<button class="primary" id="startBtn">Start</button>
+<div class="stats"><div class="stat">🏔️ Înălțime: <span id="score">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div></div>
+<h3>Controale</h3>
+<ul class="list"><li>← → sau A D mișcă bila.</li><li>Pe telefon: ține apăsat și trage degetul pe joc.</li><li>🟢 platformă normală, 🔵 se mișcă, 🟠 arc (sare mai sus), ⚪ se sparge.</li><li>Poți ieși pe o parte și reapari pe cealaltă.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+const R=12,G=.35,PW=66,PH=10;
+let ball,plats,topY,state='ready',score,best=+localStorage.getItem('bouncyBest')||0,keys={},target=null,minY;
+function mkPlat(y){const h=score||0,r=Math.random();let type='n';if(h>300&&r<.18)type='m';else if(h>150&&r<.3)type='b';else if(r>.93)type='s';return {x:Math.random()*(W-PW),y,type,dx:Math.random()<.5?1:-1,gone:false}}
+function reset(){score=0;ball={x:W/2,y:H-80,vx:0,vy:-10};plats=[{x:W/2-PW/2,y:H-40,type:'n',dx:1}];topY=H-40;while(topY>-40){topY-=60+Math.random()*30;plats.push(mkPlat(topY))}state='ready';target=null;minY=ball.y;hud();$('state').textContent='Apasă Start';$('startBtn').textContent='Start'}
+function hud(){$('score').textContent=score;$('best').textContent=best}
+function start(){reset();state='play';$('state').textContent='Sari!';$('startBtn').textContent='Joc nou'}
+function update(){if(state!=='play')return;
+let ax=0;if(keys.left)ax-=1;if(keys.right)ax+=1;if(target!==null){const d=target-ball.x;ax=Math.abs(d)<4?0:Math.sign(d)}
+ball.vx+=(ax*4-ball.vx)*.2;ball.x+=ball.vx;if(ball.x<-R)ball.x=W+R;if(ball.x>W+R)ball.x=-R;
+const prev=ball.y;ball.vy+=G;ball.y+=ball.vy;
+if(ball.vy>0)for(const p of plats){if(p.gone)continue;if(ball.x+R*.7>p.x&&ball.x-R*.7<p.x+PW&&prev+R<=p.y+2&&ball.y+R>=p.y){ball.y=p.y-R;ball.vy=p.type==='s'?-15.5:-10.5;if(p.type==='b')p.gone=true;break}}
+plats.forEach(p=>{if(p.type==='m'){p.x+=p.dx*1.6;if(p.x<0||p.x>W-PW)p.dx*=-1}});
+if(ball.y<H*.4){const d=H*.4-ball.y;ball.y=H*.4;plats.forEach(p=>p.y+=d);score+=Math.round(d)}
+plats=plats.filter(p=>p.y<H+30&&!p.gone);topY=Math.min(...plats.map(p=>p.y));while(topY>-40){topY-=60+Math.min(55,score/40)+Math.random()*25;plats.push(mkPlat(topY))}
+if(ball.y-R>H){state='over';$('state').textContent='Game over';$('startBtn').textContent='Joc nou';if(score>best){best=score;localStorage.setItem('bouncyBest',best)}}hud()}
+function draw(){const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#1e3a8a');sky.addColorStop(1,'#7dd3fc');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+const C={n:'#22c55e',m:'#3b82f6',s:'#f97316',b:'#e2e8f0'};
+plats.forEach(p=>{ctx.fillStyle=C[p.type];ctx.beginPath();ctx.roundRect(p.x,p.y,PW,PH,5);ctx.fill();if(p.type==='s'){ctx.fillStyle='#7c2d12';ctx.fillRect(p.x+PW/2-8,p.y-6,16,6)}});
+const g=ctx.createRadialGradient(ball.x-4,ball.y-4,2,ball.x,ball.y,R);g.addColorStop(0,'#fff');g.addColorStop(1,'#ec4899');ctx.fillStyle=g;ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,7);ctx.fill();
+ctx.fillStyle='#fff';ctx.font='bold 26px Arial';ctx.textAlign='left';ctx.fillText(score,12,34);
+if(state==='over'){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.fillText('Game over',W/2,H/2);ctx.font='18px Arial';ctx.fillText('Înălțime: '+score,W/2,H/2+32)}
+if(state==='ready'){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.fillText('Apasă Start sau atinge jocul',W/2,H/2)}}
+function loop(){update();draw();requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A'){e.preventDefault();keys.left=true}else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D'){e.preventDefault();keys.right=true}else if(e.key===' '&&state!=='play'){e.preventDefault();start()}});
+document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.right=false});
+const tx=e=>{const r=cv.getBoundingClientRect();target=(e.clientX-r.left)*W/r.width};
+cv.addEventListener('pointerdown',e=>{if(state!=='play'){start();return}tx(e);cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(e.buttons)tx(e)});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>target=null));
+$('startBtn').addEventListener('click',start);
+reset();loop();
+</script>
+</body>
+</html>

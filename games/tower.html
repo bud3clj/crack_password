@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tower</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Apasă pentru a începe</div></div>
+<h1>Tower</h1>
+<p class="subtitle">Așază blocurile unul peste altul și construiește cel mai înalt turn. Ce iese în afară se taie!</p>
+<div class="layout">
+<div class="panel center"><canvas id="c" width="360" height="560"></canvas></div>
+<div class="panel">
+<button class="primary" id="newBtn">Joc nou</button>
+<div class="stats"><div class="stat">🏗️ Etaje: <span id="floors">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div><div class="stat">🎯 Perfect: <span id="perfect">0</span></div><div class="stat">🔥 Serie: <span id="streak">0</span></div></div>
+<h3>Controale</h3>
+<ul class="list"><li>Click, atingere sau Spațiu lasă blocul să cadă.</li><li>Aliniază-l cât mai exact: o așezare perfectă nu taie nimic.</li><li>La 3 perfecte la rând, blocul crește la loc.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+const BH=26,BASE=240;
+let stack,cur,dir,speed,state,cam,camT,floors,perfect,streak,best=+localStorage.getItem('towerBest')||0,falling,flash;
+const color=i=>`hsl(${(i*14+260)%360},75%,58%)`;
+function reset(){stack=[{x:(W-BASE)/2,w:BASE,c:color(0)}];falling=[];floors=0;perfect=0;streak=0;state='ready';cam=0;camT=0;flash=0;speed=2.4;newBlock();hud();$('state').textContent='Apasă pentru a începe'}
+function newBlock(){const top=stack[stack.length-1];dir=Math.random()<.5?1:-1;cur={x:stack.length===1?0:(dir>0?-top.w:W),w:top.w,c:color(stack.length)};}
+function hud(){$('floors').textContent=floors;$('perfect').textContent=perfect;$('streak').textContent=streak;$('best').textContent=best}
+function place(){if(state==='over')return;if(state==='ready'){state='play';$('state').textContent='Construiește!';return}
+const top=stack[stack.length-1],l=Math.max(cur.x,top.x),r=Math.min(cur.x+cur.w,top.x+top.w),ov=r-l;
+if(ov<=0){falling.push({x:cur.x,w:cur.w,y:(stack.length)*BH,v:0,c:cur.c});state='over';$('state').textContent='Game over';cur=null;return}
+if(Math.abs(cur.x-top.x)<5){stack.push({x:top.x,w:top.w,c:cur.c});perfect++;streak++;flash=12;if(streak>=3){const nw=Math.min(BASE,top.w+10),nx=Math.max(0,Math.min(W-nw,top.x-(nw-top.w)/2));stack[stack.length-1].x=nx;stack[stack.length-1].w=nw}}
+else{streak=0;if(cur.x<top.x)falling.push({x:cur.x,w:top.x-cur.x,y:stack.length*BH,v:0,c:cur.c});else falling.push({x:top.x+top.w,w:cur.x+cur.w-(top.x+top.w),y:stack.length*BH,v:0,c:cur.c});stack.push({x:l,w:ov,c:cur.c})}
+floors=stack.length-1;if(floors>best){best=floors;localStorage.setItem('towerBest',best)}speed=Math.min(7,2.4+floors*.09);camT=Math.max(0,(stack.length-6)*BH);newBlock();hud()}
+function update(){if(cur&&state!=='over'){cur.x+=dir*speed;if(cur.x+cur.w>W+40)dir=-1;if(cur.x<-40)dir=1}
+cam+=(camT-cam)*.1;falling.forEach(f=>{f.v+=.6;f.y-=f.v});falling=falling.filter(f=>f.y>-200+cam-H);if(flash>0)flash--}
+function draw(){const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#0f172a');sky.addColorStop(1,'#4c1d95');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+const Y=i=>H-(i+1)*BH+cam;stack.forEach((b,i)=>{ctx.fillStyle=b.c;ctx.fillRect(b.x,Y(i),b.w,BH-2);ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(b.x,Y(i),b.w,5)});
+falling.forEach(f=>{ctx.globalAlpha=.8;ctx.fillStyle=f.c;ctx.fillRect(f.x,H-f.y-BH+cam,f.w,BH-2);ctx.globalAlpha=1});
+if(cur&&state!=='over'){const y=Y(stack.length);ctx.fillStyle=cur.c;ctx.fillRect(cur.x,y,cur.w,BH-2);ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(cur.x,y,cur.w,5)}
+if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash/30})`;ctx.fillRect(0,0,W,H)}
+ctx.fillStyle='#fff';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.fillText(floors,W/2,70);
+if(state==='over'){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 32px Arial';ctx.fillText('Game over',W/2,H/2-10);ctx.font='18px Arial';ctx.fillText(floors+' etaje',W/2,H/2+20)}}
+function loop(){update();draw();requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowDown'){e.preventDefault();place()}});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();state==='over'?reset():place()});
+$('newBtn').addEventListener('click',reset);
+reset();loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fruit Merge</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Aruncă fructul</div></div>
+<h1>Fruit Merge</h1>
+<p class="subtitle">Aruncă fructele în cutie. Două fructe la fel se unesc într-unul mai mare. Nu lăsa cutia să se umple!</p>
+<div class="layout">
+<div class="panel center"><canvas id="c" width="360" height="560"></canvas></div>
+<div class="panel">
+<button class="primary" id="newBtn">Joc nou</button>
+<div class="stats"><div class="stat">⭐ Scor: <span id="score">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div></div>
+<div class="message" id="msg"></div>
+<h3>Controale</h3>
+<ul class="list"><li>Mută mouse-ul sau degetul pentru a alege locul.</li><li>Click, atingere sau Spațiu aruncă fructul.</li><li>← → mută și de la tastatură.</li><li>Ținta: pepenele 🍉.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+const FRUITS=[['🍒',12,'#ef4444'],['🍓',17,'#f43f5e'],['🍇',22,'#a855f7'],['🍊',28,'#fb923c'],['🍎',34,'#dc2626'],['🍐',41,'#84cc16'],['🍑',49,'#fda4af'],['🍍',58,'#facc15'],['🍈',68,'#86efac'],['🍉',80,'#22c55e']];
+const LINE=90,G=0.22;
+let fruits,cur,nextLvl,score,best=+localStorage.getItem('fruitBest')||0,over,cool,aim=W/2,overTimer;
+const rnd=()=>Math.floor(Math.random()*4);
+function reset(){fruits=[];score=0;over=false;cool=0;overTimer=0;cur=rnd();nextLvl=rnd();$('msg').textContent='';$('msg').className='message';$('state').textContent='Aruncă fructul';updateScore()}
+function updateScore(){$('score').textContent=score;if(score>best){best=score;localStorage.setItem('fruitBest',best)}$('best').textContent=best}
+function drop(){if(over||cool>0)return;const r=FRUITS[cur][1];fruits.push({x:Math.max(r,Math.min(W-r,aim)),y:r+20,vx:0,vy:0,l:cur,age:0});cur=nextLvl;nextLvl=rnd();cool=35}
+function step(){for(const f of fruits){f.age++;f.vy+=G;f.x+=f.vx;f.y+=f.vy;f.vx*=.995;const r=FRUITS[f.l][1];
+if(f.x-r<0){f.x=r;f.vx*=-.3}if(f.x+r>W){f.x=W-r;f.vx*=-.3}if(f.y+r>H){f.y=H-r;f.vy*=-.2;f.vx*=.96}}
+for(let i=0;i<fruits.length;i++){const a=fruits[i];if(a.dead)continue;for(let j=i+1;j<fruits.length;j++){const b=fruits[j];if(b.dead||a.dead)continue;
+const ra=FRUITS[a.l][1],rb=FRUITS[b.l][1];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),min=ra+rb;if(d>=min)continue;if(d===0){dx=0;dy=1;d=1}
+if(a.l===b.l&&a.l<FRUITS.length-1){const l=a.l+1;fruits.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,vx:(a.vx+b.vx)/2,vy:(a.vy+b.vy)/2,l,age:60});a.dead=b.dead=true;score+=(l+1)*(l+1);updateScore();if(l===FRUITS.length-1){$('msg').textContent='Ai făcut un pepene! 🍉🎉';$('msg').className='message ok'}continue}
+const nx=dx/d,ny=dy/d,ma=ra*ra,mb=rb*rb,ov=min-d;a.x-=nx*ov*mb/(ma+mb);a.y-=ny*ov*mb/(ma+mb);b.x+=nx*ov*ma/(ma+mb);b.y+=ny*ov*ma/(ma+mb);
+const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){const j2=-(1.15)*rv/(1/ma+1/mb);a.vx-=j2*nx/ma;a.vy-=j2*ny/ma;b.vx+=j2*nx/mb;b.vy+=j2*ny/mb}}}
+fruits=fruits.filter(f=>!f.dead)}
+function update(){if(over)return;if(cool>0)cool--;for(let k=0;k<3;k++)step();
+const risky=fruits.some(f=>f.age>90&&f.y-FRUITS[f.l][1]<LINE&&Math.hypot(f.vx,f.vy)<1);overTimer=risky?overTimer+1:0;
+if(overTimer>150){over=true;$('state').textContent='Game over';$('msg').textContent='Cutia s-a umplut!';$('msg').className='message bad'}}
+function drawFruit(x,y,l,alpha=1){const [e,r,c]=FRUITS[l];ctx.globalAlpha=alpha;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;ctx.stroke();ctx.font=`${r*1.35}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#000';ctx.fillText(e,x,y+r*.07);ctx.globalAlpha=1}
+function draw(){ctx.fillStyle='#0f172a';ctx.fillRect(0,0,W,H);ctx.setLineDash([8,8]);ctx.strokeStyle=overTimer>0?'#ef4444':'rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.setLineDash([]);
+fruits.forEach(f=>drawFruit(f.x,f.y,f.l));
+if(!over){const r=FRUITS[cur][1],x=Math.max(r,Math.min(W-r,aim));ctx.strokeStyle='rgba(255,255,255,.2)';ctx.beginPath();ctx.moveTo(x,r+20);ctx.lineTo(x,H);ctx.stroke();if(cool===0)drawFruit(x,r+20,cur,.9)}
+ctx.fillStyle='rgba(255,255,255,.8)';ctx.font='bold 13px Arial';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('Următorul:',8,8);ctx.font='22px serif';ctx.fillText(FRUITS[nextLvl][0],78,4)}
+function loop(){update();draw();requestAnimationFrame(loop)}
+function setAim(e){const r=cv.getBoundingClientRect();aim=(e.clientX-r.left)*W/r.width}
+cv.addEventListener('pointermove',setAim);cv.addEventListener('pointerdown',e=>{setAim(e);drop()});
+document.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();drop()}else if(e.key==='ArrowLeft'){e.preventDefault();aim=Math.max(0,aim-18)}else if(e.key==='ArrowRight'){e.preventDefault();aim=Math.min(W,aim+18)}});
+$('newBtn').addEventListener('click',reset);
+reset();loop();
+</script>
+</body>
+</html>

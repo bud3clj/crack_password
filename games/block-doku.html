@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Block Doku</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="shell">
+<div class="top"><a class="back" href="../index.html">← Înapoi la meniu</a><div class="stat" id="state">Trage piesele pe tablă</div></div>
+<h1>Block Doku</h1>
+<p class="subtitle">Trage piesele pe tablă. Rândurile, coloanele și pătratele 3x3 complete dispar.</p>
+<div class="layout">
+<div class="panel center"><canvas id="c" width="360" height="520"></canvas></div>
+<div class="panel">
+<button class="primary" id="newBtn">Joc nou</button>
+<div class="stats"><div class="stat">⭐ Scor: <span id="score">0</span></div><div class="stat">🏁 Best: <span id="best">0</span></div><div class="stat">🔥 Combo: <span id="combo">0</span></div><div class="stat">🧩 Linii: <span id="cleared">0</span></div></div>
+<div class="message" id="msg"></div>
+<h3>Reguli</h3>
+<ul class="list"><li>Piesele nu se rotesc.</li><li>Se curăță rândurile, coloanele și pătratele 3x3 pline.</li><li>Curățările consecutive dau combo și mai multe puncte.</li><li>Jocul se termină când nicio piesă nu mai încape.</li></ul>
+</div>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height,$=id=>document.getElementById(id);
+const N=9,CS=40,TS=22,LIFT=70;
+const SHAPES=[[[1]],[[1,1]],[[1],[1]],[[1,1,1]],[[1],[1],[1]],[[1,1,1,1]],[[1],[1],[1],[1]],[[1,1,1,1,1]],[[1],[1],[1],[1],[1]],[[1,1],[1,1]],[[1,1,1],[1,1,1],[1,1,1]],[[1,1],[1,0]],[[1,1],[0,1]],[[1,0],[1,1]],[[0,1],[1,1]],[[1,0],[1,0],[1,1]],[[0,1],[0,1],[1,1]],[[1,1,1],[1,0,0]],[[1,1,1],[0,0,1]],[[1,1,1],[0,1,0]],[[0,1,0],[1,1,1]],[[1,1,0],[0,1,1]],[[0,1,1],[1,1,0]],[[1,1],[1,1],[1,1]],[[1,1,1],[1,1,1]]];
+const COLS=['#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#a855f7','#ec4899'];
+let grid,tray,score,best=+localStorage.getItem('dokuBest')||0,combo,cleared,over,drag,flashCells=[],flashT=0;
+const slotX=i=>20+i*115;
+function newPiece(){const s=SHAPES[Math.floor(Math.random()*SHAPES.length)];return {m:s,c:COLS[Math.floor(Math.random()*COLS.length)],used:false}}
+function reset(){grid=Array.from({length:N},()=>Array(N).fill(null));score=0;combo=0;cleared=0;over=false;drag=null;fillTray();$('msg').textContent='';$('msg').className='message';$('state').textContent='Trage piesele pe tablă';hud()}
+function fillTray(){tray=[newPiece(),newPiece(),newPiece()]}
+function hud(){$('score').textContent=score;$('combo').textContent=combo;$('cleared').textContent=cleared;if(score>best){best=score;localStorage.setItem('dokuBest',best)}$('best').textContent=best}
+function fits(m,gx,gy){for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++){if(!m[y][x])continue;const X=gx+x,Y=gy+y;if(X<0||Y<0||X>=N||Y>=N||grid[Y][X])return false}return true}
+function anyFit(m){for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(fits(m,x,y))return true;return false}
+function placePiece(p,gx,gy){let n=0;p.m.forEach((r,y)=>r.forEach((v,x)=>{if(v){grid[gy+y][gx+x]=p.c;n++}}));p.used=true;
+const kill=new Set();let groups=0;
+for(let i=0;i<N;i++){if(grid[i].every(Boolean)){groups++;for(let x=0;x<N;x++)kill.add(i*N+x)}if(grid.every(r=>r[i])){groups++;for(let y=0;y<N;y++)kill.add(y*N+i)}}
+for(let by=0;by<3;by++)for(let bx=0;bx<3;bx++){let full=true;for(let y=0;y<3;y++)for(let x=0;x<3;x++)if(!grid[by*3+y][bx*3+x])full=false;if(full){groups++;for(let y=0;y<3;y++)for(let x=0;x<3;x++)kill.add((by*3+y)*N+bx*3+x)}}
+score+=n;
+if(groups){combo++;cleared+=groups;score+=groups*10*groups+kill.size+combo*10;flashCells=[...kill].map(k=>({x:k%N,y:Math.floor(k/N),c:grid[Math.floor(k/N)][k%N]}));flashT=14;kill.forEach(k=>grid[Math.floor(k/N)][k%N]=null);$('msg').textContent=combo>1?`Combo x${combo}! 🔥`:'Super!';$('msg').className='message ok'}else{combo=0;$('msg').textContent=''}
+if(tray.every(t=>t.used))fillTray();
+if(!tray.filter(t=>!t.used).some(t=>anyFit(t.m))){over=true;$('state').textContent='Game over';$('msg').textContent='Nu mai încape nicio piesă.';$('msg').className='message bad'}
+hud()}
+function pos(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function snap(){if(!drag)return null;const m=tray[drag.i].m,tlx=drag.x-m[0].length*CS/2,tly=drag.y-m.length*CS/2-LIFT;return {gx:Math.round(tlx/CS),gy:Math.round(tly/CS)}}
+cv.addEventListener('pointerdown',e=>{if(over)return;const p=pos(e);for(let i=0;i<3;i++){const t=tray[i];if(t.used)continue;const sx=slotX(i);if(p.x>=sx&&p.x<sx+105&&p.y>=380){drag={i,x:p.x,y:p.y};cv.setPointerCapture(e.pointerId);e.preventDefault();return}}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pos(e);drag.x=p.x;drag.y=p.y});
+function release(e){if(!drag)return;const s=snap(),p=tray[drag.i];if(s&&fits(p.m,s.gx,s.gy))placePiece(p,s.gx,s.gy);drag=null}
+cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',()=>drag=null);
+function block(x,y,size,c,a=1){ctx.globalAlpha=a;ctx.fillStyle=c;ctx.fillRect(x+1,y+1,size-2,size-2);ctx.fillStyle='rgba(255,255,255,.3)';ctx.fillRect(x+1,y+1,size-2,Math.max(3,size/8));ctx.globalAlpha=1}
+function drawPiece(p,x,y,size,a=1){p.m.forEach((r,j)=>r.forEach((v,i)=>{if(v)block(x+i*size,y+j*size,size,p.c,a)}))}
+function draw(){ctx.fillStyle='#0f172a';ctx.fillRect(0,0,W,H);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const alt=(Math.floor(x/3)+Math.floor(y/3))%2;ctx.fillStyle=alt?'#1e293b':'#273449';ctx.fillRect(x*CS,y*CS,CS,CS);if(grid[y][x])block(x*CS,y*CS,CS,grid[y][x])}
+ctx.strokeStyle='#475569';ctx.lineWidth=1;for(let i=0;i<=N;i++){ctx.beginPath();ctx.moveTo(i*CS,0);ctx.lineTo(i*CS,N*CS);ctx.moveTo(0,i*CS);ctx.lineTo(N*CS,i*CS);ctx.stroke()}
+ctx.strokeStyle='#94a3b8';ctx.lineWidth=2;for(let i=0;i<=3;i++){ctx.beginPath();ctx.moveTo(i*CS*3,0);ctx.lineTo(i*CS*3,N*CS);ctx.moveTo(0,i*CS*3);ctx.lineTo(N*CS,i*CS*3);ctx.stroke()}
+if(flashT>0){flashCells.forEach(f=>{ctx.fillStyle=`rgba(255,255,255,${flashT/14})`;ctx.fillRect(f.x*CS,f.y*CS,CS,CS)});flashT--}
+if(drag){const s=snap(),p=tray[drag.i];if(s&&fits(p.m,s.gx,s.gy))drawPiece(p,s.gx*CS,s.gy*CS,CS,.35)}
+ctx.fillStyle='#1e293b';ctx.fillRect(0,N*CS,W,H-N*CS);
+tray.forEach((p,i)=>{if(p.used)return;const w=p.m[0].length*TS,h=p.m.length*TS;drawPiece(p,slotX(i)+(105-w)/2,380+(120-h)/2,TS,drag&&drag.i===i?.25:1)});
+if(drag){const p=tray[drag.i];drawPiece(p,drag.x-p.m[0].length*CS/2,drag.y-p.m.length*CS/2-LIFT,CS,.95)}
+if(over){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.fillText('Game over',W/2,H/2-10);ctx.font='18px Arial';ctx.fillText('Scor: '+score,W/2,H/2+24)}}
+function loop(){draw();requestAnimationFrame(loop)}
+$('newBtn').addEventListener('click',reset);
+reset();loop();
+</script>
+</body>
+</html>
